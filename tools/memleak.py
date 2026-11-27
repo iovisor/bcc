@@ -393,6 +393,7 @@ TRACEPOINT_PROBE(kmem, kmem_cache_alloc_node) {
 """
 
 bpf_source_kernel = """
+#include <linux/mmzone.h>
 
 TRACEPOINT_PROBE(kmem, kmalloc) {
         if (WORKAROUND_MISSING_FREE)
@@ -421,8 +422,60 @@ TRACEPOINT_PROBE(kmem, mm_page_alloc) {
         return gen_alloc_exit2((struct pt_regs *)args, args->pfn, KERNEL);
 }
 
+/* the number of page orders: zone->free_area[] has one entry for each */
+#define NR_ORDERS ARRAY_SIZE(((struct zone *)0)->free_area)
+
 TRACEPOINT_PROBE(kmem, mm_page_free) {
-        return gen_free_enter((struct pt_regs *)args, (void *)args->pfn);
+        u64 pfn = args->pfn, head = pfn, size, buddy;
+        u32 order = args->order, o;
+        struct alloc_info_t *infop = 0;
+        struct alloc_info_t info = {0};
+
+        /*
+         * A split allocation is freed in parts: look for the naturally
+         * aligned allocation that contains the freed block.
+         */
+        #pragma unroll
+        for (o = 0; o < NR_ORDERS; o++) {
+                if (o < order)
+                        continue;
+                /* the same head as at the order below, which is not tracked */
+                if (o > order && !(pfn & (1ULL << (o - 1))))
+                        continue;
+                head = pfn & ~((1ULL << o) - 1);
+                infop = allocs.lookup(&head);
+                if (infop)
+                        break;
+        }
+        if (infop == 0)
+                return 0;
+        /* a smaller allocation above the freed order does not contain it */
+        if (o > order && infop->size < ((u64)PAGE_SIZE << o))
+                return 0;
+
+        info = *infop;
+        /* raced with a free of another part of this allocation */
+        if (allocs.delete(&head))
+                return 0;
+        update_statistics_del(info.stack_id, info.size);
+
+        if (SHOULD_PRINT) {
+                bpf_trace_printk("free entered, address = %lx, size = %lu\\n",
+                                 pfn, (u64)PAGE_SIZE << order);
+        }
+
+        /* keep the rest as buddy blocks, like expand() in the page allocator */
+        size = info.size;
+        #pragma unroll
+        for (o = 0; o < NR_ORDERS; o++) {
+                if (o < order || ((u64)PAGE_SIZE << o) >= size)
+                        continue;
+                buddy = (pfn & ~((1ULL << o) - 1)) ^ (1ULL << o);
+                info.size = (u64)PAGE_SIZE << o;
+                if (allocs.update(&buddy, &info) == 0)
+                        update_statistics_add(info.stack_id, info.size);
+        }
+        return 0;
 }
 """
 
