@@ -31,6 +31,16 @@
 
 #define DISK_NAME_LEN	32
 
+/*
+ * Longest kernel symbol name, as in the kernel's KSYM_NAME_LEN. Mangled
+ * Rust symbols can be longer than 255 characters. Buffers for a symbol name
+ * are KSYM_NAME_LEN + 1 bytes and fscanf() reads at most KSYM_NAME_LEN
+ * characters, with the width built from the same macro.
+ */
+#define KSYM_NAME_LEN	512
+#define __STR(x)	#x
+#define STR(x)		__STR(x)
+
 #define MINORBITS	20
 #define MINORMASK	((1U << MINORBITS) - 1)
 
@@ -97,7 +107,7 @@ static int ksym_cmp(const void *p1, const void *p2)
 
 struct ksyms *ksyms__load(void)
 {
-	char sym_type, sym_name[256];
+	char sym_type, sym_name[KSYM_NAME_LEN + 1];
 	struct ksyms *ksyms;
 	unsigned long sym_addr;
 	int i, ret;
@@ -112,7 +122,7 @@ struct ksyms *ksyms__load(void)
 		goto err_out;
 
 	while (true) {
-		ret = fscanf(f, "%lx %c %s%*[^\n]\n",
+		ret = fscanf(f, "%lx %c %" STR(KSYM_NAME_LEN) "s%*[^\n]\n",
 			     &sym_addr, &sym_type, sym_name);
 		if (ret == EOF && feof(f))
 			break;
@@ -1130,7 +1140,7 @@ static const char *tracefs_available_filter_functions(void)
 bool kprobe_exists(const char *name)
 {
 	char addr_range[256];
-	char sym_name[256];
+	char sym_name[KSYM_NAME_LEN + 1];
 	FILE *f;
 	int ret;
 
@@ -1139,7 +1149,7 @@ bool kprobe_exists(const char *name)
 		goto avail_filter;
 
 	while (true) {
-		ret = fscanf(f, "%s %s%*[^\n]\n", addr_range, sym_name);
+		ret = fscanf(f, "%255s %" STR(KSYM_NAME_LEN) "s%*[^\n]\n", addr_range, sym_name);
 		if (ret == EOF && feof(f))
 			break;
 		if (ret != 2) {
@@ -1159,7 +1169,7 @@ avail_filter:
 		goto slow_path;
 
 	while (true) {
-		ret = fscanf(f, "%s%*[^\n]\n", sym_name);
+		ret = fscanf(f, "%" STR(KSYM_NAME_LEN) "s%*[^\n]\n", sym_name);
 		if (ret == EOF && feof(f))
 			break;
 		if (ret != 1) {
@@ -1181,7 +1191,7 @@ slow_path:
 		return false;
 
 	while (true) {
-		ret = fscanf(f, "%*x %*c %s%*[^\n]\n", sym_name);
+		ret = fscanf(f, "%*x %*c %" STR(KSYM_NAME_LEN) "s%*[^\n]\n", sym_name);
 		if (ret == EOF && feof(f))
 			break;
 		if (ret != 1) {
