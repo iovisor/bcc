@@ -8,6 +8,8 @@
 #include "memleak.h"
 #include "core_fixes.bpf.h"
 
+#define MAX_NR_ORDERS	16	/* upper bound of the number of page orders */
+
 const volatile size_t min_size = 0;
 const volatile size_t max_size = -1;
 const volatile size_t page_size = 4096;
@@ -454,10 +456,68 @@ int memleak__mm_page_alloc(struct trace_event_raw_mm_page_alloc *ctx)
 	return gen_alloc_exit2(ctx, ctx->pfn);
 }
 
+/* the number of page orders: zone->free_area[] has one entry for each */
+static __always_inline u32 nr_page_orders(void)
+{
+	u32 sz = bpf_core_type_size(struct free_area);
+
+	if (sz && bpf_core_field_exists(struct zone, free_area))
+		return bpf_core_field_size(struct zone, free_area) / sz;
+	return MAX_NR_ORDERS;
+}
+
 SEC("tracepoint/kmem/mm_page_free")
 int memleak__mm_page_free(struct trace_event_raw_mm_page_free *ctx)
 {
-	return gen_free_enter((void *)ctx->pfn);
+	u32 nr_orders = nr_page_orders();
+	u32 order = ctx->order, o;
+	u64 pfn = ctx->pfn, head = pfn, size, buddy;
+	struct alloc_info *infop = NULL;
+	struct alloc_info info;
+
+	/*
+	 * A split allocation is freed in parts: look for the naturally
+	 * aligned allocation that contains the freed block.
+	 */
+	for (o = order; o < MAX_NR_ORDERS && o < nr_orders; o++) {
+		/* the same head as at the order below, which is not tracked */
+		if (o > order && !(pfn & (1ULL << (o - 1))))
+			continue;
+		head = pfn & ~((1ULL << o) - 1);
+		infop = bpf_map_lookup_elem(&allocs, &head);
+		if (infop)
+			break;
+	}
+	if (!infop)
+		return 0;
+	/* a smaller allocation above the freed order does not contain it */
+	if (o > order && infop->size < (page_size << o))
+		return 0;
+
+	info = *infop;
+	/* raced with a free of another part of this allocation */
+	if (bpf_map_delete_elem(&allocs, &head))
+		return 0;
+	if (combined_only)
+		update_statistics_del(info.stack_id, info.size);
+
+	if (trace_all) {
+		bpf_printk("free entered, address = %lx, size = %lu\n",
+			   pfn, page_size << order);
+	}
+
+	/* keep the rest as buddy blocks, like expand() in the page allocator */
+	size = info.size;
+	for (o = order; o < MAX_NR_ORDERS && (page_size << o) < size; o++) {
+		buddy = (pfn & ~((1ULL << o) - 1)) ^ (1ULL << o);
+		info.size = page_size << o;
+		if (bpf_map_update_elem(&allocs, &buddy, &info, BPF_ANY))
+			continue;
+		if (combined_only)
+			update_statistics_add(info.stack_id, info.size);
+	}
+
+	return 0;
 }
 
 SEC("tracepoint/percpu/percpu_alloc_percpu")
