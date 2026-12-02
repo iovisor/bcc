@@ -954,6 +954,7 @@ void print_log2_hist(unsigned int *vals, int vals_size, const char *val_type)
 	unsigned int val, val_max = 0;
 	unsigned long long low, high;
 	int stars, width, i;
+	char high_str[32];
 
 	for (i = 0; i < vals_size; i++) {
 		val = vals[i];
@@ -984,7 +985,11 @@ void print_log2_hist(unsigned int *vals, int vals_size, const char *val_type)
 			low -= 1;
 		val = vals[i];
 		width = idx_max <= 32 ? 10 : 20;
-		printf("%*lld -> %-*lld : %-8d |", width, low, width, high, val);
+
+		snprintf(high_str, sizeof(high_str), "%lld", high);
+		printf("%*lld -> %-*s : %-8d |", width, low, width,
+		       i < vals_size - 1 ? high_str : "INF", val);
+
 		print_stars(val, val_max, stars);
 		printf("|\n");
 	}
@@ -996,6 +1001,7 @@ void print_linear_hist(unsigned int *vals, int vals_size, unsigned int base,
 	int i, stars_max = 40, idx_min = -1, idx_max = -1;
 	unsigned int val, val_max = 0;
 	unsigned int low, high;
+	char high_str[32];
 
 	for (i = 0; i < vals_size; i++) {
 		val = vals[i];
@@ -1019,10 +1025,14 @@ void print_linear_hist(unsigned int *vals, int vals_size, unsigned int base,
 
 		low = base + i * step;
 		high = low + step - 1;
-		if (high > low)
-			printf("%10d -> %-10d : %-8d |", low, high, val);
-		else
+
+		if (i >= vals_size - 1 || high > low) {
+			snprintf(high_str, sizeof(high_str), "%d", high);
+			printf("%10d -> %-10s : %-8d |", low,
+			       i < vals_size - 1 ? high_str : "INF", val);
+		} else {
 			printf("%10d               : %-8d |", low, val);
+		}
 
 		print_stars(val, val_max, stars_max);
 		printf("|\n");
