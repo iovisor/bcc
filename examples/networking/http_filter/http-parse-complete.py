@@ -39,7 +39,7 @@ def cleanup():
     # get current time in seconds
     current_time = int(time.time())
     # looking for leaf having:
-    # timestap  == 0        --> update with current timestamp
+    # timestamp  == 0        --> update with current timestamp
     # AGE > MAX_AGE_SECONDS --> delete item
     for key, leaf in bpf_sessions.items():
         try:
@@ -129,7 +129,7 @@ packet_count = 0
 # dictionary containing association
 # <key(ipsrc,ipdst,portsrc,portdst),payload_string>.
 # if url is not entirely contained in only one packet,
-# save the firt part of it in this local dict
+# save the first part of it in this local dict
 # when I find \r\n in a next pkt, append and print the whole url
 local_dictionary = {}
 
