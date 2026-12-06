@@ -141,9 +141,9 @@ b = BPF(text=code, cflags=['-DMAX_CPUS=%s' % str(num_cpus)])
 # NOTE: When attaching to a function for tracing, during runtime relocation
 # stage by linker, function will be called once to return a different function
 # address, which will be called by the process. e.g. in case of strlen
-# after relocation stage, __strlen_sse2 is called instread of strlen.
+# after relocation stage, __strlen_sse2 is called instead of strlen.
 # NOTE: There will be a context switch from userspace to kernel space,
-# on caputring counters on USDT probes, so actual IPC might be slightly different.
+# on capturing counters on USDT probes, so actual IPC might be slightly different.
 # This example is to give a reference on how to use perf events with tracing.
 b.attach_uprobe(name=options.lib_name, sym=options.sym, fn_name="trace_start")
 b.attach_uretprobe(name=options.lib_name, sym=options.sym, fn_name="trace_end")

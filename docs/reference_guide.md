@@ -831,7 +831,7 @@ Syntax: ```void* ringbuf_reserve(u64 data_size)```
 
 Return: Pointer to data struct on success, NULL on failure
 
-A method of the BPF_RINGBUF_OUTPUT table, for reserving space in the ring buffer and simultaenously
+A method of the BPF_RINGBUF_OUTPUT table, for reserving space in the ring buffer and simultaneously
 allocating a data struct for output. Must be used with one of ```ringbuf_submit``` or ```ringbuf_discard```.
 
 Examples in situ: <!-- TODO -->
