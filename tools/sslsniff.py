@@ -230,10 +230,11 @@ static int SSL_ex_exit(struct pt_regs *ctx, int rw) {
         u64 *nbytesp = lens.lookup(&tid);
         if (nbytesp == 0)
                 return 0;
+        u64 nbytes = *nbytesp;
         lens.delete(&tid);
 
         if (PT_REGS_RC(ctx) == 1)
-                bpf_probe_read_user(&len, sizeof(len), (void *)*nbytesp);
+                bpf_probe_read_user(&len, sizeof(len), (void *)nbytes);
 
         return (SSL_exit(ctx, rw, (int)len));
 }
@@ -323,9 +324,8 @@ if args.debug or args.ebpf:
 b = BPF(text=prog)
 
 def lib_has_functions(lib, names):
-    path = BPF.find_library(lib, args.pid or 0)
-    if path is None:
-        return False
+    # resolve the path in the same way as attach_uprobe()
+    path, _ = BPF._check_path_symbol(lib, "SSL_read", None, args.pid or -1)
     regex = "^(%s)$" % "|".join(names)
     found = set(sym for sym, _ in
                 BPF.get_user_functions_and_addresses(path, regex))
