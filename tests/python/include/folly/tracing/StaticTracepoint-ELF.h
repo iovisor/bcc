@@ -29,6 +29,8 @@
 #define FOLLY_SDT_NOP                 nop
 #elif defined(__aarch64__) || defined(__arm__)
 #define FOLLY_SDT_NOP                 nop
+#elif defined(__riscv)
+#define FOLLY_SDT_NOP                 nop
 #else
 #error "Unsupported architecture"
 #endif
