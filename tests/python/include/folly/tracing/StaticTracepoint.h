@@ -16,7 +16,7 @@
 
 #pragma once
 
-#if defined(__ELF__) && (defined(__x86_64__) || defined(__i386__) || defined(__aarch64__) || defined(__arm__)) && \
+#if defined(__ELF__) && (defined(__x86_64__) || defined(__i386__) || defined(__aarch64__) || defined(__arm__) || defined(__riscv)) && \
     !FOLLY_DISABLE_SDT
 
 #include <folly/tracing/StaticTracepoint-ELF.h>
