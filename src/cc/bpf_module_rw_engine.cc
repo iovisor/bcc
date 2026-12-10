@@ -421,6 +421,12 @@ unique_ptr<ExecutionEngine> BPFModule::finalize_rw(unique_ptr<Module> m) {
 #if LLVM_VERSION_MAJOR <= 11
   builder.setUseOrcMCJITReplacement(false);
 #endif
+#if defined(__riscv) && __riscv_xlen == 64
+  // LLVM's default code model on riscv64 is Small (medlow), which builds
+  // addresses with lui/addi and needs them in the low 2GB. MCJIT maps its
+  // sections well above that, so use Medium (medany, PC-relative) instead.
+  builder.setCodeModel(CodeModel::Medium);
+#endif
   auto engine = unique_ptr<ExecutionEngine>(builder.create());
   if (!engine)
     fprintf(stderr, "Could not create ExecutionEngine: %s\n", err.c_str());
