@@ -150,17 +150,13 @@ static void disable_blk_account_io_fentry(struct biostacks_bpf *obj)
 
 static void blk_account_io_set_attach_target(struct biostacks_bpf *obj)
 {
-	if (fentry_can_attach("blk_account_io_start", NULL)) {
-		bpf_program__set_attach_target(obj->progs.blk_account_io_start,
-					       0, "blk_account_io_start");
-		bpf_program__set_attach_target(obj->progs.blk_account_io_done,
-					       0, "blk_account_io_done");
-	} else {
-		bpf_program__set_attach_target(obj->progs.blk_account_io_start,
-					       0, "__blk_account_io_start");
-		bpf_program__set_attach_target(obj->progs.blk_account_io_done,
-					       0, "__blk_account_io_done");
-	}
+	const char *start = fentry_can_attach("blk_account_io_start", NULL) ?
+		"blk_account_io_start" : "__blk_account_io_start";
+	const char *done = fentry_can_attach("blk_account_io_done", NULL) ?
+		"blk_account_io_done" : "__blk_account_io_done";
+
+	bpf_program__set_attach_target(obj->progs.blk_account_io_start, 0, start);
+	bpf_program__set_attach_target(obj->progs.blk_account_io_done, 0, done);
 }
 
 int main(int argc, char **argv)
@@ -230,8 +226,10 @@ int main(int argc, char **argv)
 
 		disable_block_io_tracepoints(obj);
 
-		use_fentry = fentry_can_attach("blk_account_io_start", NULL) &&
-			     fentry_can_attach("blk_account_io_done", NULL);
+		use_fentry = (fentry_can_attach("blk_account_io_start", NULL) ||
+			      fentry_can_attach("__blk_account_io_start", NULL)) &&
+			     (fentry_can_attach("blk_account_io_done", NULL) ||
+			      fentry_can_attach("__blk_account_io_done", NULL));
 		if (use_fentry) {
 			bpf_program__set_autoload(obj->progs.kprobe___blk_account_io_start, false);
 			bpf_program__set_autoload(obj->progs.kprobe_blk_account_io_start, false);

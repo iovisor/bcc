@@ -295,7 +295,8 @@ int main(int argc, char **argv)
 		bpf_program__set_autoload(obj->progs.block_io_start, false);
 		bpf_program__set_autoload(obj->progs.block_io_start_btf, false);
 
-		use_fentry = fentry_can_attach("blk_account_io_start", NULL);
+		use_fentry = fentry_can_attach("blk_account_io_start", NULL) ||
+			     fentry_can_attach("__blk_account_io_start", NULL);
 		if (use_fentry) {
 			bpf_program__set_autoload(obj->progs.kprobe___blk_account_io_start, false);
 			bpf_program__set_autoload(obj->progs.kprobe_blk_account_io_start, false);
