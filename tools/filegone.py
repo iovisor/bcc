@@ -160,8 +160,10 @@ if debug or args.ebpf:
     if args.ebpf:
         exit()
 
-# check 'struct renamedata' exist or not
-if BPF.kernel_struct_has_field(b'renamedata', b'new_mnt_idmap') == 1:
+# check 'struct renamedata' exist or not; Linux 6.18 merged its
+# old_mnt_idmap and new_mnt_idmap fields into mnt_idmap
+if BPF.kernel_struct_has_field(b'renamedata', b'new_mnt_idmap') == 1 or \
+        BPF.kernel_struct_has_field(b'renamedata', b'mnt_idmap') == 1:
     bpf_text = bpf_text.replace('TRACE_VFS_RENAME_FUNC', bpf_vfs_rename_text_new)
     bpf_text = bpf_text.replace('TRACE_VFS_UNLINK_FUNC', bpf_vfs_unlink_text_3)
 elif BPF.kernel_struct_has_field("renamedata", "old_mnt_userns") == 1:
