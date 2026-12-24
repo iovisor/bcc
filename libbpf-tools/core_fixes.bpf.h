@@ -120,13 +120,19 @@ static __always_inline struct gendisk *get_disk(void *request)
  * commit abf08576afe3("fs: port vfs_*() helpers to struct mnt_idmap") use
  * `struct mnt_idmap *new_mnt_idmap` instead of `struct user_namespace *
  * old_mnt_userns`.
+ * commit d7fb2c410240("VFS: unify old_mnt_idmap and new_mnt_idmap in
+ * renamedata") replaces `old_mnt_idmap` and `new_mnt_idmap` with a single
+ * `struct mnt_idmap *mnt_idmap`; vfs_create() and vfs_unlink() still take
+ * the idmap as their first argument.
  * see:
  *     https://github.com/torvalds/linux/commit/6521f8917082
  *     https://github.com/torvalds/linux/commit/abf08576afe3
+ *     https://github.com/torvalds/linux/commit/d7fb2c410240
  */
 struct renamedata___x {
 	struct user_namespace *old_mnt_userns;
 	struct new_mnt_idmap *new_mnt_idmap;
+	struct mnt_idmap *mnt_idmap;
 } __attribute__((preserve_access_index));
 
 static __always_inline bool renamedata_has_old_mnt_userns_field(void)
@@ -141,6 +147,34 @@ static __always_inline bool renamedata_has_new_mnt_idmap_field(void)
 	if (bpf_core_field_exists(struct renamedata___x, new_mnt_idmap))
 		return true;
 	return false;
+}
+
+static __always_inline bool renamedata_has_mnt_idmap_field(void)
+{
+	if (bpf_core_field_exists(struct renamedata___x, mnt_idmap))
+		return true;
+	return false;
+}
+
+/**
+ * commit 85bbffcad730("vfs: clean up argument list for vfs_create()") drops
+ * the `struct inode *dir` argument of vfs_create(), so `dentry` becomes its
+ * second argument again. It is part of the series that adds `struct
+ * delegated_inode` in commit 6976ed2dd0d5("filelock: add struct
+ * delegated_inode"), so check for that type to tell the two apart.
+ * see:
+ *     https://github.com/torvalds/linux/commit/85bbffcad730
+ *     https://github.com/torvalds/linux/commit/6976ed2dd0d5
+ */
+struct delegated_inode___x {
+	struct inode *di_inode;
+} __attribute__((preserve_access_index));
+
+static __always_inline bool vfs_create_has_dir_arg(void)
+{
+	if (bpf_core_type_exists(struct delegated_inode___x))
+		return false;
+	return true;
 }
 
 /**

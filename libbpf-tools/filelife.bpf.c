@@ -61,8 +61,16 @@ probe_create(struct dentry *dentry)
 	return 0;
 }
 
+/* vfs_create() and vfs_unlink() take an idmap (or user namespace) first */
+static __always_inline bool vfs_has_idmap_arg(void)
+{
+	return renamedata_has_old_mnt_userns_field() ||
+	       renamedata_has_new_mnt_idmap_field() ||
+	       renamedata_has_mnt_idmap_field();
+}
+
 /**
- * In different kernel versions, function vfs_create() has two declarations,
+ * In different kernel versions, function vfs_create() has four declarations,
  * and their parameter lists are as follows:
  *
  * int vfs_create(struct inode *dir, struct dentry *dentry, umode_t mode,
@@ -71,12 +79,13 @@ probe_create(struct dentry *dentry)
  *            struct dentry *dentry, umode_t mode, bool want_excl);
  * int vfs_create(struct mnt_idmap *idmap, struct inode *dir,
  *            struct dentry *dentry, umode_t mode, bool want_excl);
+ * int vfs_create(struct mnt_idmap *idmap, struct dentry *dentry, umode_t mode,
+ *            struct delegated_inode *di);
  */
 SEC("kprobe/vfs_create")
 int BPF_KPROBE(vfs_create, void *arg0, void *arg1, void *arg2)
 {
-	if (renamedata_has_old_mnt_userns_field()
-		|| renamedata_has_new_mnt_idmap_field())
+	if (vfs_has_idmap_arg() && vfs_create_has_dir_arg())
 		return probe_create(arg2);
 	else
 		return probe_create(arg1);
@@ -102,7 +111,7 @@ int BPF_KPROBE(security_inode_create, struct inode *dir,
 }
 
 /**
- * In different kernel versions, function vfs_unlink() has two declarations,
+ * In different kernel versions, function vfs_unlink() has four declarations,
  * and their parameter lists are as follows:
  *
  * int vfs_unlink(struct inode *dir, struct dentry *dentry,
@@ -111,6 +120,8 @@ int BPF_KPROBE(security_inode_create, struct inode *dir,
  *        struct dentry *dentry, struct inode **delegated_inode);
  * int vfs_unlink(struct mnt_idmap *idmap, struct inode *dir,
  *        struct dentry *dentry, struct inode **delegated_inode);
+ * int vfs_unlink(struct mnt_idmap *idmap, struct inode *dir,
+ *        struct dentry *dentry, struct delegated_inode *di);
  */
 SEC("kprobe/vfs_unlink")
 int BPF_KPROBE(vfs_unlink, void *arg0, void *arg1, void *arg2)
@@ -121,8 +132,7 @@ int BPF_KPROBE(vfs_unlink, void *arg0, void *arg1, void *arg2)
 	u32 tgid = id >> 32;
 	u32 tid = (u32)id;
 	u64 delta_ns;
-	bool has_arg = renamedata_has_old_mnt_userns_field()
-				|| renamedata_has_new_mnt_idmap_field();
+	bool has_arg = vfs_has_idmap_arg();
 
 	arg = has_arg
 		? bpf_map_lookup_elem(&start, &arg2)
