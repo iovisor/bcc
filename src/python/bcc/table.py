@@ -237,6 +237,8 @@ def _get_event_class(event_map):
         '__int128'          : (ct.c_longlong * 2),
         'unsigned __int128' : (ct.c_ulonglong * 2),
         'void *'            : ct.c_void_p,
+        '_Bool'             : ct.c_bool,
+        'bool'              : ct.c_bool,
     }
 
     # handle array types e.g. "int [16]", "char[16]" or "unsigned char[16]"
