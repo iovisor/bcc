@@ -127,6 +127,17 @@ if(CMAKE_USE_LIBBPF_PACKAGE AND LIBBPF_FOUND)
 endif()
 
 include(clang_libs)
+
+# bcc_syms.cc uses llvm::rustDemangle() for Rust v0 symbols
+if(TARGET LLVMDemangle)
+  set(bcc_demangle_libs LLVMDemangle)
+else()
+  set(bcc_demangle_libs ${llvm_libs})
+endif()
+target_link_libraries(bcc-loader-static ${bcc_demangle_libs})
+target_link_libraries(bpf-static ${bcc_demangle_libs})
+target_link_libraries(bpf-shared ${bcc_demangle_libs})
+
 set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} ${clang_lib_exclude_flags}")
 set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} ${llvm_lib_exclude_flags}")
 

@@ -30,6 +30,14 @@
 #include <cstdio>
 #include <cstring>
 
+#include <llvm/Config/llvm-config.h>
+#if LLVM_VERSION_MAJOR >= 15
+#include <llvm/Demangle/Demangle.h>
+#if LLVM_VERSION_MAJOR >= 17
+#include <string_view>
+#endif
+#endif
+
 #include "bcc_elf.h"
 #include "bcc_perf_map.h"
 #include "bcc_proc.h"
@@ -235,6 +243,20 @@ int ProcSyms::_add_module(mod_info *mod, int enter_ns, void *payload) {
   return 0;
 }
 
+#if LLVM_VERSION_MAJOR >= 15
+// Rust v0 symbols start with _R. Legacy Rust symbols use _ZN and are handled by
+// __cxa_demangle. Returns a malloc'ed string or nullptr on failure.
+static char *demangle_rust_symbol(const char *name) {
+  if (!name || strncmp(name, "_R", 2) != 0)
+    return nullptr;
+#if LLVM_VERSION_MAJOR >= 17
+  return llvm::rustDemangle(std::string_view(name));
+#else
+  return llvm::rustDemangle(name);
+#endif
+}
+#endif
+
 bool ProcSyms::resolve_addr(uint64_t addr, struct bcc_symbol *sym,
                             bool demangle) {
   if (procstat_.is_stale())
@@ -254,6 +276,10 @@ bool ProcSyms::resolve_addr(uint64_t addr, struct bcc_symbol *sym,
           if (sym->name && (!strncmp(sym->name, "_Z", 2) || !strncmp(sym->name, "___Z", 4)))
             sym->demangle_name =
                 abi::__cxa_demangle(sym->name, nullptr, nullptr, nullptr);
+#if LLVM_VERSION_MAJOR >= 15
+          else if (sym->name)
+            sym->demangle_name = demangle_rust_symbol(sym->name);
+#endif
           if (!sym->demangle_name)
             sym->demangle_name = sym->name;
         }
