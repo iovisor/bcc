@@ -243,7 +243,7 @@ int do_ret_sys_execve(struct pt_regs *ctx)
 
 bpf_text = bpf_text.replace("MAXARG", args.max_args)
 
-if args.uid:
+if args.uid is not None:
     bpf_text = bpf_text.replace('UID_FILTER',
         'if (uid != %s) { return 0; }' % args.uid)
 else:

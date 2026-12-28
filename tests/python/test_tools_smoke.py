@@ -178,6 +178,11 @@ class SmokeTests(TestCase):
     def test_execsnoop(self):
         self.run_with_int("execsnoop.py")
 
+    def test_execsnoop_uid_root(self):
+        prog = subprocess.check_output(
+            [TOOLS_DIR + "execsnoop.py", "--ebpf", "-u", "root"])
+        self.assertIn(b"if (uid != 0) { return 0; }", prog)
+
     def test_ext4dist(self):
         self.run_with_duration("ext4dist.py 1 1")
 
