@@ -195,7 +195,7 @@ static struct bpf_helper helpers[] = {
   {"sk_release", "4.20"},
   {"map_push_elem", "4.20"},
   {"map_pop_elem", "4.20"},
-  {"map_peak_elem", "4.20"},
+  {"map_peek_elem", "4.20"},
   {"msg_push_data", "4.20"},
   {"msg_pop_data", "5.0"},
   {"rc_pointer_rel", "5.0"},
@@ -236,12 +236,12 @@ static struct bpf_helper helpers[] = {
   {"seq_write", "5.7"},
   {"sk_cgroup_id", "5.7"},
   {"sk_ancestor_cgroup_id", "5.7"},
-  {"csum_level", "5.7"},
   {"ringbuf_output", "5.8"},
   {"ringbuf_reserve", "5.8"},
   {"ringbuf_submit", "5.8"},
   {"ringbuf_discard", "5.8"},
   {"ringbuf_query", "5.8"},
+  {"csum_level", "5.8"},
   {"skc_to_tcp6_sock", "5.9"},
   {"skc_to_tcp_sock", "5.9"},
   {"skc_to_tcp_timewait_sock", "5.9"},
@@ -291,7 +291,7 @@ static struct bpf_helper helpers[] = {
   {"strncmp", "5.17"},
   {"get_func_arg", "5.17"},
   {"get_func_ret", "5.17"},
-  {"get_func_ret", "5.17"},
+  {"get_func_arg_cnt", "5.17"},
   {"get_retval", "5.18"},
   {"set_retval", "5.18"},
   {"xdp_get_buff_len", "5.18"},
@@ -547,7 +547,8 @@ static void bpf_print_hints(int ret, char *log)
       helper_str = str + 1;
     }
     int helper_id = atoi(helper_str);
-    if (helper_id && helper_id < sizeof(helpers) / sizeof(struct bpf_helper)) {
+    if (helper_id > 0 &&
+        (size_t)helper_id <= sizeof(helpers) / sizeof(struct bpf_helper)) {
       struct bpf_helper helper = helpers[helper_id - 1];
       fprintf(stderr, "HINT: bpf_%s missing (added in Linux %s).\n\n",
               helper.name, helper.required_version);
