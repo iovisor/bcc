@@ -127,6 +127,9 @@ int KBuildHelper::get_flags(const char *uname_machine, vector<string> *cflags) {
   cflags->push_back("-include");
   cflags->push_back("./include/linux/kconfig.h");
   cflags->push_back("-D__KERNEL__");
+  // arm64 headers guard definitions with this since Linux 7.4
+  if (arch == "arm64")
+    cflags->push_back("-DARM64_S390_COMMON=1");
   cflags->push_back("-DKBUILD_MODNAME=\"bcc\"");
 
   // If ARCH env variable is set, pass this along.
