@@ -47,6 +47,38 @@ int do_sys_nanosleep(void *ctx) {
         b.cleanup()
 
     @skipUnless(kernel_version_ge(5,8), "requires kernel >= 5.8")
+    def test_ringbuf_event_bool(self):
+        self.events = []
+
+        def cb(ctx, data, size):
+            self.events.append(b[b"events"].event(data))
+
+        text = b"""
+BPF_RINGBUF_OUTPUT(events, 8);
+struct data_t {
+    _Bool a;
+    bool b;
+};
+int do_sys_nanosleep(void *ctx) {
+    struct data_t data = {1, 0};
+    events.ringbuf_output(&data, sizeof(data), 0);
+    return 0;
+}
+"""
+        b = BPF(text=text)
+        b.attach_kprobe(event=b.get_syscall_fnname(b"nanosleep"),
+                        fn_name=b"do_sys_nanosleep")
+        b.attach_kprobe(event=b.get_syscall_fnname(b"clock_nanosleep"),
+                        fn_name=b"do_sys_nanosleep")
+        b[b"events"].open_ring_buffer(cb)
+        subprocess.call(['sleep', '0.1'])
+        b.ring_buffer_poll()
+        self.assertGreater(len(self.events), 0)
+        self.assertIs(self.events[0].a, True)
+        self.assertIs(self.events[0].b, False)
+        b.cleanup()
+
+    @skipUnless(kernel_version_ge(5,8), "requires kernel >= 5.8")
     def test_ringbuf_consume(self):
         self.counter = 0
 
