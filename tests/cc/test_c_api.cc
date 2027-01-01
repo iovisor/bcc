@@ -331,6 +331,33 @@ static int mntns_func(void *arg) {
 
 extern int cmd_scanf(const char *cmd, const char *fmt, ...);
 
+// Rust v0 mangled name of sleep::inner_fn. The asm label lets the test run
+// without a Rust toolchain.
+extern "C" {
+__attribute__((noinline)) void rust_v0_demangle_test_fn() asm("_RNvCsiH7fS3QQ8ky_5sleep8inner_fn");
+void rust_v0_demangle_test_fn() {}
+}
+
+TEST_CASE("demangle Rust v0 symbols", "[c_api]") {
+  struct bcc_symbol sym;
+  void *resolver = bcc_symcache_new(getpid(), nullptr);
+  REQUIRE(resolver);
+
+  REQUIRE(bcc_symcache_resolve(resolver, (uint64_t)&rust_v0_demangle_test_fn,
+                               &sym) == 0);
+  REQUIRE(string(sym.name) == "_RNvCsiH7fS3QQ8ky_5sleep8inner_fn");
+  REQUIRE(string(sym.demangle_name) == "sleep::inner_fn");
+  bcc_symbol_free_demangle_name(&sym);
+
+  REQUIRE(bcc_symcache_resolve_no_demangle(
+              resolver, (uint64_t)&rust_v0_demangle_test_fn, &sym) == 0);
+  REQUIRE(string(sym.name) == "_RNvCsiH7fS3QQ8ky_5sleep8inner_fn");
+  REQUIRE(sym.demangle_name == nullptr);
+  bcc_symbol_free_demangle_name(&sym);
+
+  bcc_free_symcache(resolver, getpid());
+}
+
 TEST_CASE("resolve symbol addresses for a given PID", "[c_api]") {
   struct bcc_symbol sym;
   struct bcc_symbol lazy_sym;
