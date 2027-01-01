@@ -224,7 +224,7 @@ int handle_event(void *ctx, void *data, size_t data_sz)
 
 	/* name filtering is currently done in user space */
 	if (env.name && strstr(e.comm, env.name) == NULL)
-		return -1;
+		return 0;
 
 	/* prepare fields */
 	str_timestamp("%H:%M:%S", ts, sizeof(ts));
