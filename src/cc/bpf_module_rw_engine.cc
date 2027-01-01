@@ -18,6 +18,7 @@
 #include <vector>
 
 #include <llvm/ExecutionEngine/MCJIT.h>
+#include <llvm/IR/DataLayout.h>
 #include <llvm/IR/IRBuilder.h>
 #include <llvm/Support/TargetSelect.h>
 
@@ -454,7 +455,24 @@ int BPFModule::annotate() {
       if (st) {
         if (st->getNumElements() < 2) continue;
         Type *key_type = st->elements()[0];
+        // Since clang 20 there can be explicit [N x i8] padding between
+        // the key and the leaf, so the leaf is not always elements()[1].
+        // Find it by size instead. Padding before the leaf is always smaller
+        // than the leaf's alignment, so it can never match leaf_size.
         Type *leaf_type = st->elements()[1];
+        const DataLayout &DL = mod_->getDataLayout();
+        for (unsigned i = 1; i < st->getNumElements(); ++i) {
+          Type *t = st->elements()[i];
+#if LLVM_VERSION_MAJOR >= 16
+          uint64_t sz = DL.getTypeAllocSize(t).getFixedValue();
+#else
+          uint64_t sz = DL.getTypeAllocSize(t);
+#endif
+          if (sz == table.leaf_size) {
+            leaf_type = t;
+            break;
+          }
+        }
 
         using std::placeholders::_1;
         using std::placeholders::_2;
